@@ -1,0 +1,83 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'RDS MySQL database for the capstone project'
+
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: VPC ID
+
+  DBSubnetGroupName:
+    Type: String
+    Default: capstone-db-subnet-group
+    Description: DB Subnet Group Name
+
+  PrivateSubnet3Id:
+    Type: AWS::EC2::Subnet::Id
+    Description: Private Subnet 3 ID
+
+  PrivateSubnet4Id:
+    Type: AWS::EC2::Subnet::Id
+    Description: Private Subnet 4 ID
+
+  DatabaseSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: Database Security Group ID
+
+  DBCredentialsSecretArn:
+    Type: String
+    Description: ARN of the database credentials secret
+
+  DBInstanceClass:
+    Type: String
+    Default: db.t3.micro
+    Description: DB instance class
+
+  DBEngineVersion:
+    Type: String
+    Default: 8.0
+    Description: MySQL engine version
+
+Resources:
+  DBSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Subnet group for RDS
+      SubnetIds:
+        - !Ref PrivateSubnet3Id
+        - !Ref PrivateSubnet4Id
+      Tags:
+        - Key: Name
+          Value: !Ref DBSubnetGroupName
+
+  DBInstance:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      DBInstanceClass: !Ref DBInstanceClass
+      Engine: mysql
+      EngineVersion: !Ref DBEngineVersion
+      MasterUsername: !Sub '{{resolve:secretsmanager:${DBCredentialsSecretArn}:SecretString:username}}'
+      MasterUserPassword: !Sub '{{resolve:secretsmanager:${DBCredentialsSecretArn}:SecretString:password}}'
+      AllocatedStorage: '20'
+      DBSubnetGroupName: !Ref DBSubnetGroup
+      VPCSecurityGroups:
+        - !Ref DatabaseSecurityGroupId
+      MultiAZ: true
+      PubliclyAccessible: false
+      StorageEncrypted: true
+      BackupRetentionPeriod: 7
+      Tags:
+        - Key: Name
+          Value: CapstoneDB
+
+Outputs:
+  DBInstanceEndpoint:
+    Description: Database endpoint
+    Value: !GetAtt DBInstance.Endpoint.Address
+    Export:
+      Name: CapstoneDBEndpoint
+
+  DBInstancePort:
+    Description: Database port
+    Value: !GetAtt DBInstance.Endpoint.Port
+    Export:
+      Name: CapstoneDBPort
